@@ -30,12 +30,8 @@ html, body {
   font-family: var(--font-body);
 }
 
-/* Hide default cursor on desktop for cinematic custom cursor */
-@media (min-width: 1025px) {
-  * {
-    cursor: none !important;
-  }
-}
+/* El cursor nativo SIEMPRE se muestra (nunca se oculta).
+   El punto cinematográfico verde es solo un adorno que lo acompaña. */
 
 /* 🎞 Cinematic Overlays */
 .film-grain {

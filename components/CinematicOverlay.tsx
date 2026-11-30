@@ -2,58 +2,54 @@
 
 import { useEffect, useState } from "react";
 
+/**
+ * Overlays cinematográficos (grano de película + viñeta) y punto verde
+ * decorativo que acompaña al cursor.
+ *
+ * IMPORTANTE: el cursor NATIVO nunca se oculta (ver globals.css).
+ * Este punto es solo un adorno; si no se puede dibujar bien, no afecta
+ * la navegación porque tiene `pointer-events: none`.
+ */
 export default function CinematicOverlay() {
   const [position, setPosition] = useState({ x: -100, y: -100 });
+  const [visible, setVisible] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
-    // Check if device supports hover (desktop mouse)
-    const mediaQuery = window.matchMedia("(min-width: 1025px)");
-    setIsDesktop(mediaQuery.matches);
+    const mediaQuery = window.matchMedia("(min-width: 1025px) and (hover: hover)");
 
-    const handleResize = () => setIsDesktop(mediaQuery.matches);
-    window.addEventListener("resize", handleResize);
+    const applyMedia = () => setIsDesktop(mediaQuery.matches);
+    applyMedia();
 
+    // Escuchar cambios de pantalla (rotar, redimensionar, cambiar ventana)
+    mediaQuery.addEventListener("change", applyMedia);
+
+    // El punto sigue al mouse siempre (barato); solo se pinta si es escritorio
     const handleMouseMove = (e: MouseEvent) => {
       setPosition({ x: e.clientX, y: e.clientY });
+      setVisible(true);
     };
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
 
-    if (mediaQuery.matches) {
-      window.addEventListener("mousemove", handleMouseMove);
-    }
+    // El punto se oculta al salir de la ventana del navegador
+    const handleMouseLeave = () => setVisible(false);
+    document.addEventListener("mouseleave", handleMouseLeave);
 
-    // Custom hover trigger for buttons/links
-    const handleMouseEnter = () => setIsHovered(true);
-    const handleMouseLeave = () => setIsHovered(false);
-
-    const updateHoverListeners = () => {
-      const interactiveElements = document.querySelectorAll(
-        "a, button, input, textarea, select, [role='button']"
-      );
-      interactiveElements.forEach((el) => {
-        el.addEventListener("mouseenter", handleMouseEnter);
-        el.addEventListener("mouseleave", handleMouseLeave);
-      });
+    // Hover mediante delegación de eventos: funciona con elementos que
+    // aparecen después (modales, listas) sin re-vincular listeners.
+    const INTERACTIVE = "a, button, input, textarea, select, [role='button']";
+    const handleOver = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      setIsHovered(!!target?.closest(INTERACTIVE));
     };
-
-    updateHoverListeners();
-
-    // Re-bind when DOM changes
-    const observer = new MutationObserver(updateHoverListeners);
-    observer.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("mouseover", handleOver, { passive: true });
 
     return () => {
-      window.removeEventListener("resize", handleResize);
+      mediaQuery.removeEventListener("change", applyMedia);
       window.removeEventListener("mousemove", handleMouseMove);
-      const interactiveElements = document.querySelectorAll(
-        "a, button, input, textarea, select, [role='button']"
-      );
-      interactiveElements.forEach((el) => {
-        el.removeEventListener("mouseenter", handleMouseEnter);
-        el.removeEventListener("mouseleave", handleMouseLeave);
-      });
-      observer.disconnect();
+      document.removeEventListener("mouseleave", handleMouseLeave);
+      document.removeEventListener("mouseover", handleOver);
     };
   }, []);
 
@@ -65,8 +61,8 @@ export default function CinematicOverlay() {
       {/* 🕶 Vignette Dark Cinematic Borders */}
       <div className="vignette" />
 
-      {/* 🟢 Custom Cinematic Glowing Cursor */}
-      {isDesktop && (
+      {/* 🟢 Punto decorativo (solo escritorio, solo tras mover el mouse) */}
+      {isDesktop && visible && (
         <div
           className={`custom-cursor ${isHovered ? "hover" : ""}`}
           style={{
