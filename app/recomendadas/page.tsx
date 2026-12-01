@@ -3,6 +3,7 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CinematicOverlay from "@/components/CinematicOverlay";
+import ShareButtons from "@/components/ShareButtons";
 import recommendationsData from "@/data/recommendations.json";
 import { useState, useEffect } from "react";
 
@@ -12,6 +13,46 @@ export default function Recomendadas() {
   
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
   const [likedFilms, setLikedFilms] = useState<Record<string, boolean>>({});
+
+  // Película abierta en modo lectura ampliado (letra grande)
+  const [readingFilm, setReadingFilm] = useState<any | null>(null);
+  const [readScale, setReadScale] = useState(0);
+  const [shareNotice, setShareNotice] = useState("");
+
+  // Preferencia de tamaño de letra (se recuerda entre visitas)
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("recReadScale");
+      if (saved !== null) setReadScale(parseInt(saved, 10) || 0);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("recReadScale", String(readScale));
+    }
+  }, [readScale]);
+
+  // Aviso temporal de los botones de compartir
+  useEffect(() => {
+    if (!shareNotice) return;
+    const t = setTimeout(() => setShareNotice(""), 3000);
+    return () => clearTimeout(t);
+  }, [shareNotice]);
+
+  // Cerrar la vista de lectura con la tecla Escape
+  useEffect(() => {
+    if (!readingFilm) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setReadingFilm(null);
+    };
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [readingFilm]);
 
   // Cargar las recomendaciones publicadas en tiempo real desde GitHub,
   // para que aparezcan al instante sin esperar un nuevo despliegue.
@@ -115,6 +156,28 @@ export default function Recomendadas() {
     return film.category?.toLowerCase() === selectedCategory.toLowerCase();
   });
 
+  // Renderiza el veredicto: HTML enriquecido (con limpieza) o texto plano
+  const renderDesc = (desc: string, className: string) => {
+    if (/<[a-z][\s\S]*>/i.test(desc || "")) {
+      return (
+        <div
+          className={className}
+          dangerouslySetInnerHTML={{
+            __html: (desc || "")
+              .replace(/<script[\s\S]*?<\/script>/gi, "")
+              .replace(/<iframe[\s\S]*?<\/iframe>/gi, "")
+              .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, ""),
+          }}
+        />
+      );
+    }
+    return (
+      <p className={`${className} italic whitespace-pre-line`}>
+        "{desc}"
+      </p>
+    );
+  };
+
   return (
     <>
       <CinematicOverlay />
@@ -161,7 +224,8 @@ export default function Recomendadas() {
               filteredFilms.map((film, index) => (
                 <article
                   key={index}
-                  className="bg-white/[0.01] border border-white/5 rounded-2xl overflow-hidden backdrop-blur-md hover:border-accent/30 hover:bg-white/[0.02] transition-all duration-500 flex flex-col justify-between group shadow-2xl relative"
+                  onClick={() => setReadingFilm(film)}
+                  className="bg-white/[0.01] border border-white/5 rounded-2xl overflow-hidden backdrop-blur-md hover:border-accent/30 hover:bg-white/[0.02] transition-all duration-500 flex flex-col justify-between group shadow-2xl relative cursor-pointer"
                 >
                   {/* Visual Cover */}
                   <div className="relative aspect-[16/10] overflow-hidden border-b border-white/5">
@@ -204,22 +268,19 @@ export default function Recomendadas() {
                         <span className="text-accent text-[9px] uppercase tracking-[2px] font-extrabold block">
                           Veredicto Matrix
                         </span>
-                        {/<[a-z][\s\S]*>/i.test(film.desc || "") ? (
-                          // Contenido enriquecido (negrita, títulos, listas...) escrito en el panel
-                          <div
-                            className="rich-content text-white/80 text-xs leading-relaxed font-light"
-                            dangerouslySetInnerHTML={{
-                              __html: (film.desc || "")
-                                .replace(/<script[\s\S]*?<\/script>/gi, "")
-                                .replace(/<iframe[\s\S]*?<\/iframe>/gi, "")
-                                .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, ""),
-                            }}
-                          />
-                        ) : (
-                          <p className="text-white/80 text-xs leading-relaxed font-light italic whitespace-pre-line">
-                            "{film.desc}"
-                          </p>
+                        {renderDesc(
+                          film.desc || "",
+                          "text-white/80 text-xs leading-relaxed font-light"
                         )}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setReadingFilm(film);
+                          }}
+                          className="mt-3 w-full border border-accent/30 bg-accent/5 hover:bg-accent hover:text-black text-accent font-extrabold text-[10px] uppercase tracking-[3px] py-3 rounded-[2px] transition-all duration-300 cursor-pointer"
+                        >
+                          📖 Leer veredicto completo
+                        </button>
                       </div>
                     </div>
 
@@ -229,6 +290,7 @@ export default function Recomendadas() {
                           href={film.trailerUrl}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
                           className="border border-white/10 hover:border-accent bg-white/5 hover:bg-accent hover:text-black font-extrabold text-[10px] uppercase tracking-[3px] py-4 rounded-[2px] w-full transition-all duration-300 text-center block cursor-pointer"
                         >
                           Ver Tráiler Oficial
@@ -240,7 +302,10 @@ export default function Recomendadas() {
                       )}
 
                       <button
-                        onClick={() => handleLikeFilm(film.title)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleLikeFilm(film.title);
+                        }}
                         disabled={likedFilms[film.title]}
                         className={`w-full flex items-center justify-center gap-2 font-extrabold text-[10px] uppercase tracking-[3px] py-4 rounded-[2px] transition-all duration-300 ${
                           likedFilms[film.title]
@@ -267,6 +332,124 @@ export default function Recomendadas() {
             )}
           </div>
         </div>
+
+        {/* ================= VISTA DE LECTURA AMPLIADA ================= */}
+        {readingFilm && (
+          <div
+            className="fixed inset-0 bg-black/85 z-50 backdrop-blur-sm overflow-y-auto animate-fade-in"
+            onClick={() => setReadingFilm(null)}
+          >
+            <div
+              className="bg-[#050505] border border-white/10 rounded-2xl w-full max-w-4xl mx-auto my-6 md:my-10 p-6 md:p-10 shadow-2xl relative"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => setReadingFilm(null)}
+                className="absolute top-4 right-4 text-white/50 hover:text-white text-xl z-10 cursor-pointer"
+                title="Cerrar (Esc)"
+              >
+                ✕
+              </button>
+
+              {/* Cabecera del artículo */}
+              <div className="space-y-3 mb-6 pr-8">
+                <div className="flex flex-wrap gap-2">
+                  <span className="bg-accent text-black font-extrabold text-[9px] uppercase tracking-widest px-3 py-1 rounded shadow-[0_0_15px_var(--accent-glow)]">
+                    ★ {readingFilm.value}
+                  </span>
+                  {readingFilm.category && (
+                    <span className="bg-black/80 border border-white/10 text-white font-extrabold text-[9px] uppercase tracking-widest px-3 py-1 rounded">
+                      🎬 {readingFilm.category}
+                    </span>
+                  )}
+                </div>
+                <h2 className="text-2xl md:text-4xl font-black uppercase text-white leading-tight">
+                  {readingFilm.title}
+                </h2>
+                <p className="text-white/40 text-[10px] uppercase tracking-[3px] font-bold">
+                  Director: {readingFilm.director} · Año: {readingFilm.year}
+                </p>
+              </div>
+
+              {/* Barra: compartir + tamaño de letra */}
+              <div className="flex flex-col gap-4 p-4 md:p-5 rounded-2xl bg-white/[0.02] border border-white/5 mb-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-[10px] uppercase tracking-[3px] font-bold text-white/40">
+                    Compartir:
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] uppercase tracking-[3px] font-bold text-white/40">
+                      Letra
+                    </span>
+                    <button
+                      onClick={() => setReadScale((s) => Math.max(0, s - 1))}
+                      disabled={readScale === 0}
+                      title="Reducir tamaño de letra"
+                      className="w-9 h-9 rounded border border-white/10 text-white/70 hover:text-accent hover:border-accent/40 text-xs font-black transition-colors disabled:opacity-30 cursor-pointer"
+                    >
+                      A−
+                    </button>
+                    <button
+                      onClick={() => setReadScale((s) => Math.min(2, s + 1))}
+                      disabled={readScale === 2}
+                      title="Aumentar tamaño de letra"
+                      className="w-9 h-9 rounded border border-white/10 text-white/70 hover:text-accent hover:border-accent/40 text-base font-black transition-colors disabled:opacity-30 cursor-pointer"
+                    >
+                      A+
+                    </button>
+                  </div>
+                </div>
+                <ShareButtons
+                  title={readingFilm.title}
+                  url="/recomendadas"
+                  onNotice={setShareNotice}
+                />
+                {shareNotice && (
+                  <p className="text-accent text-[10px] uppercase tracking-[2px] font-bold animate-fade-in">
+                    {shareNotice}
+                  </p>
+                )}
+              </div>
+
+              {/* Cuerpo del veredicto en letra grande */}
+              <div className="border-t border-white/5 pt-6">
+                <span className="text-accent text-[9px] uppercase tracking-[2px] font-extrabold block mb-4">
+                  Veredicto Matrix
+                </span>
+                {renderDesc(
+                  readingFilm.desc || "",
+                  `rich-content text-white/85 leading-[1.9] font-normal transition-all ${
+                    readScale === 0
+                      ? "text-lg md:text-xl"
+                      : readScale === 1
+                      ? "text-xl md:text-2xl"
+                      : "text-2xl md:text-3xl"
+                  }`
+                )}
+              </div>
+
+              {/* Tráiler y cerrar */}
+              <div className="flex flex-col md:flex-row gap-3 mt-8 pt-6 border-t border-white/5">
+                {readingFilm.trailerUrl && readingFilm.trailerUrl !== "#" ? (
+                  <a
+                    href={readingFilm.trailerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 border border-white/10 hover:border-accent bg-white/5 hover:bg-accent hover:text-black font-extrabold text-[10px] uppercase tracking-[3px] py-4 rounded-[2px] transition-all duration-300 text-center block cursor-pointer"
+                  >
+                    Ver Tráiler Oficial
+                  </a>
+                ) : null}
+                <button
+                  onClick={() => setReadingFilm(null)}
+                  className="md:w-56 border border-white/10 text-white/60 hover:text-white font-extrabold text-[10px] uppercase tracking-[3px] py-4 rounded-[2px] transition-colors cursor-pointer"
+                >
+                  ← Volver a la lista
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
 
       <Footer />

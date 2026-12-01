@@ -11,6 +11,11 @@ interface ShareButtonsProps {
   compact?: boolean;
   /** Callback para mostrar un aviso breve (ej: "Enlace copiado") */
   onNotice?: (msg: string) => void;
+  /**
+   * Ruta o URL a compartir. Si se omite se usa /blog?post=<título>.
+   * Ej: url="/recomendadas"
+   */
+  url?: string;
 }
 
 /**
@@ -23,14 +28,19 @@ export default function ShareButtons({
   message,
   compact = false,
   onNotice,
+  url,
 }: ShareButtonsProps) {
-  const [url, setUrl] = useState("");
+  const [shareUrl, setShareUrl] = useState("");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setUrl(window.location.origin + "/blog?post=" + encodeURIComponent(title));
+      const target =
+        url || "/blog?post=" + encodeURIComponent(title);
+      setShareUrl(
+        window.location.origin + (target.startsWith("http") ? target.replace(window.location.origin, "") : target)
+      );
     }
-  }, [title]);
+  }, [title, url]);
 
   const fullMessage =
     message || `Mira este artículo de Matrix Producciones: "${title}"`;
@@ -38,7 +48,7 @@ export default function ShareButtons({
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(shareUrl);
       onNotice?.("📋 Enlace copiado al portapapeles");
       return true;
     } catch {
@@ -51,7 +61,7 @@ export default function ShareButtons({
     // En móvil: compartir nativo (incluye Instagram y otras apps)
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
-        await navigator.share({ title, text: fullMessage, url });
+        await navigator.share({ title, text: fullMessage, url: shareUrl });
         return;
       } catch {
         // El usuario canceló o falló: continuamos con el flujo manual
@@ -72,7 +82,7 @@ export default function ShareButtons({
       {/* WhatsApp */}
       <a
         href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-          `${fullMessage} ${url}`
+          `${fullMessage} ${shareUrl}`
         )}`}
         target="_blank"
         rel="noopener noreferrer"
@@ -84,7 +94,7 @@ export default function ShareButtons({
       {/* Facebook */}
       <a
         href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(
-          url
+          shareUrl
         )}`}
         target="_blank"
         rel="noopener noreferrer"
@@ -106,7 +116,7 @@ export default function ShareButtons({
       <a
         href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(
           fullMessage
-        )}&url=${encodeURIComponent(url)}`}
+        )}&url=${encodeURIComponent(shareUrl)}`}
         target="_blank"
         rel="noopener noreferrer"
         className={`${baseClass} bg-white/5 hover:bg-white text-white hover:text-black border-white/10 hover:border-white`}
