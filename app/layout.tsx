@@ -17,8 +17,31 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://matrixproducciones.com"),
   title: "Matrix Producciones | Cine Documental de Impacto Positivo",
   description: "Nos especializamos en cine documental con enfoque en historias positivas y medioambientales.",
+  openGraph: {
+    type: "website",
+    locale: "es_CO",
+    siteName: "Matrix Producciones",
+    title: "Matrix Producciones | Cine Documental de Impacto Positivo",
+    description: "Nos especializamos en cine documental con enfoque en historias positivas y medioambientales.",
+    url: "https://matrixproducciones.com",
+    images: [
+      {
+        url: "/img/hero-bg.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Matrix Producciones",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Matrix Producciones | Cine Documental de Impacto Positivo",
+    description: "Nos especializamos en cine documental con enfoque en historias positivas y medioambientales.",
+    images: ["/img/hero-bg.jpg"],
+  },
 };
 
 export default function RootLayout({

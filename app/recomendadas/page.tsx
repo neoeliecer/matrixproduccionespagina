@@ -73,6 +73,19 @@ export default function Recomendadas() {
     loadRecommendations();
   }, []);
 
+  // Abrir directo el artículo cuando la URL trae ?p=<título>
+  // (así el enlace compartido en Facebook/WhatsApp lleva al artículo exacto)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const p = params.get("p");
+    if (!p) return;
+    const found = films.find(
+      (f) => f.title.toLowerCase().trim() === p.toLowerCase().trim()
+    );
+    if (found) setReadingFilm(found);
+  }, [films]);
+
   const getFilmKey = (title: string) => {
     return title
       .toLowerCase()
@@ -401,7 +414,7 @@ export default function Recomendadas() {
                 </div>
                 <ShareButtons
                   title={readingFilm.title}
-                  url="/recomendadas"
+                  url={`/recomendadas?p=${encodeURIComponent(readingFilm.title)}`}
                   onNotice={setShareNotice}
                 />
                 {shareNotice && (
