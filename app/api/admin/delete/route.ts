@@ -9,7 +9,7 @@ const repoName = "matrixproduccionespagina";
 
 // Mapeo del tipo de contenido a su archivo JSON correspondiente
 const TYPE_TO_FILE: Record<string, string> = {
-  movies: "data/movies.json",
+  movies: "data/recommendations.json",
   events: "data/events.json",
   galleries: "data/galerias.json",
   posts: "data/posts.json",

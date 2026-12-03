@@ -114,6 +114,11 @@ export default function Admin() {
   });
   const [isSavingRecEdit, setIsSavingRecEdit] = useState(false);
 
+  // Crear artículo manual en Cine con Propósito (título + editor enriquecido)
+  const [isCreatingArticle, setIsCreatingArticle] = useState(false);
+  const [newArticle, setNewArticle] = useState({ title: "", desc: "" });
+  const [isSavingArticle, setIsSavingArticle] = useState(false);
+
   const openCloudinaryWidget = () => {
     // @ts-ignore
     const widget = window.cloudinary.createUploadWidget(
@@ -240,6 +245,50 @@ export default function Admin() {
       setMessage({ type: "error", text: "Error de conexión al guardar." });
     } finally {
       setIsSavingRecEdit(false);
+    }
+  };
+
+  // Publicar un artículo escrito a mano en Cine con Propósito
+  const handleCreateArticle = async () => {
+    if (!newArticle.title.trim() || !stripHtml(newArticle.desc)) {
+      setMessage({ type: "error", text: "El título y el contenido del artículo son obligatorios." });
+      return;
+    }
+
+    setIsSavingArticle(true);
+    setMessage(null);
+
+    try {
+      const response = await fetch("/api/recomendar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password,
+          recommendation: {
+            title: newArticle.title.trim(),
+            desc: textToHtml(newArticle.desc),
+          },
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        setMessage({
+          type: "success",
+          text: `¡Éxito! Artículo "${data.recommendation.title}" publicado en Cine con Propósito. La web se actualizará en breve.`,
+        });
+        setRecommendations([data.recommendation, ...recommendations]);
+        setNewArticle({ title: "", desc: "" });
+        setIsCreatingArticle(false);
+        setActiveTab("recomendadas");
+      } else {
+        setMessage({ type: "error", text: data.error || "Error al publicar el artículo." });
+      }
+    } catch (err) {
+      setMessage({ type: "error", text: "Error de conexión al publicar el artículo." });
+    } finally {
+      setIsSavingArticle(false);
     }
   };
 
@@ -458,7 +507,7 @@ export default function Admin() {
           password,
           action: "autocompletar",
           title: dashMovieTitle,
-          userOpinion: dashMovieOpinion,
+          userOpinion: stripHtml(dashMovieOpinion),
         }),
       });
 
@@ -500,7 +549,7 @@ export default function Admin() {
       if (saveResponse.ok && saveData.success) {
         setMessage({
           type: "success",
-          text: `¡Éxito! Película generada por IA y publicada al instante: "${saveData.recommendation.title}" (Enfoque: "${dashMovieOpinion || 'General'}").`,
+          text: `¡Éxito! Película generada por IA y publicada al instante: "${saveData.recommendation.title}" (Enfoque: "${stripHtml(dashMovieOpinion) || 'General'}").`,
         });
         setRecommendations([saveData.recommendation, ...recommendations]);
         setDashMovieTitle("");
@@ -865,7 +914,7 @@ export default function Admin() {
               )}
 
               {/* Quick actions box (5 Columns) */}
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 grid-flow-row-dense">
                 
                 {/* AI blog generation card */}
                 <div className="border border-white/5 p-8 rounded-2xl bg-white/[0.01] backdrop-blur-md flex flex-col justify-between space-y-6">
@@ -917,8 +966,8 @@ export default function Admin() {
                   </button>
                 </div>
 
-                {/* AI movie recommendation generation card */}
-                <div className="border border-white/5 p-8 rounded-2xl bg-white/[0.01] backdrop-blur-md flex flex-col justify-between space-y-6">
+                {/* AI movie recommendation generation card (más ancho: editor grande) */}
+                <div className="border border-accent/15 p-8 rounded-2xl bg-white/[0.01] backdrop-blur-md flex flex-col justify-between space-y-6 md:col-span-2 shadow-[0_0_30px_rgba(0,255,136,0.04)]">
                   <div className="space-y-4">
                     <div>
                       <span className="text-accent text-[9px] uppercase font-black tracking-widest block mb-2">Módulo Cine</span>
@@ -944,13 +993,14 @@ export default function Admin() {
                       </div>
 
                       <div className="flex flex-col gap-1">
-                        <label className="text-[8px] uppercase tracking-[1px] font-bold text-white/40">Tu Enfoque / Opinión (Opcional)</label>
-                        <textarea
-                          rows={3}
-                          placeholder="Ej. Resaltar amor paterno..."
+                        <label className="text-[8px] uppercase tracking-[1px] font-bold text-white/40">
+                          Tu Enfoque / Opinión — escríbelo con el editor (Opcional)
+                        </label>
+                        <RichTextEditor
                           value={dashMovieOpinion}
-                          onChange={(e) => setDashMovieOpinion(e.target.value)}
-                          className="bg-white/[0.02] border border-white/10 px-3 py-2 rounded text-white text-xs focus:outline-none focus:border-accent w-full resize-y min-h-[72px]"
+                          onChange={setDashMovieOpinion}
+                          placeholder="Ej. Resaltar el amor paterno, la superación y la solidaridad familiar..."
+                          minHeight={260}
                         />
                       </div>
 
@@ -963,9 +1013,17 @@ export default function Admin() {
                             : "bg-accent hover:bg-[#00cc6a] shadow-[0_0_20px_var(--accent-glow)] hover:shadow-[0_0_30px_var(--accent)] hover:-translate-y-0.5 active:translate-y-0"
                         }`}
                       >
-                        {isDashGeneratingMovie ? "Generando..." : "Generar y Publicar"}
+                        {isDashGeneratingMovie ? "Generando..." : "🔍 Generar y Publicar con IA"}
                       </button>
                     </form>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsCreatingArticle(true)}
+                      className="w-full border border-accent/40 text-accent hover:bg-accent/10 font-extrabold text-[10px] uppercase tracking-[3px] py-3.5 rounded transition-all duration-300 cursor-pointer hover:shadow-[0_0_15px_var(--accent-glow)]"
+                    >
+                      ✏️ Crear Artículo (escribir a mano)
+                    </button>
                   </div>
                 </div>
 
@@ -1114,9 +1172,18 @@ export default function Admin() {
                     <div className="grid md:grid-cols-2 gap-8 p-8">
                       {/* Left: Form to Add Movie */}
                       <form onSubmit={handleCreateRecommendation} className="space-y-6 md:border-r md:border-white/5 md:pr-8">
-                        <h3 className="text-lg font-extrabold uppercase text-white tracking-wider mb-4">
-                          Recomendar Nueva Película
-                        </h3>
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                          <h3 className="text-lg font-extrabold uppercase text-white tracking-wider">
+                            Recomendar Nueva Película
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => setIsCreatingArticle(true)}
+                            className="border border-accent/40 text-accent hover:bg-accent/10 font-extrabold text-[10px] uppercase tracking-[2px] px-4 py-2.5 rounded transition-all duration-300 cursor-pointer hover:shadow-[0_0_15px_var(--accent-glow)]"
+                          >
+                            ✏️ Crear Artículo
+                          </button>
+                        </div>
 
                         <div className="flex flex-col gap-2">
                           <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">Título de la Película *</label>
@@ -1876,6 +1943,70 @@ export default function Admin() {
                   <button
                     onClick={() => setEditingRec(null)}
                     className="md:w-48 border border-white/10 text-white/60 hover:text-white font-extrabold text-xs uppercase tracking-[3px] p-4 rounded transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modal para crear un artículo a mano en Cine con Propósito */}
+        {isCreatingArticle && (
+          <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-2 md:p-6 backdrop-blur-sm">
+            <div className="bg-[#050505] border border-accent/20 rounded-xl w-full max-w-5xl max-h-[95vh] overflow-y-auto shadow-2xl relative p-6 md:p-10">
+              <button
+                onClick={() => setIsCreatingArticle(false)}
+                className="absolute top-4 right-4 text-white/50 hover:text-white text-xl z-10"
+              >
+                ✕
+              </button>
+
+              <h3 className="text-lg font-extrabold uppercase text-white tracking-widest mb-1">
+                Crear Artículo
+              </h3>
+              <p className="text-accent text-xs font-bold uppercase tracking-[2px] mb-6">
+                Cine con Propósito · Redacción manual
+              </p>
+
+              <div className="space-y-5">
+                <div className="flex flex-col gap-2">
+                  <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">
+                    Título del Artículo *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. El cine como herramienta de cambio social"
+                    value={newArticle.title}
+                    onChange={(e) => setNewArticle({ ...newArticle, title: e.target.value })}
+                    className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-sm focus:outline-none focus:border-accent"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">
+                    Contenido del Artículo *
+                  </label>
+                  <RichTextEditor
+                    value={newArticle.desc}
+                    onChange={(html) => setNewArticle({ ...newArticle, desc: html })}
+                    placeholder="Escribe aquí lo que quieras publicar en Cine con Propósito: negrita, títulos, citas, listas..."
+                    minHeight={480}
+                  />
+                </div>
+
+                <div className="flex flex-col md:flex-row gap-3 pt-2">
+                  <button
+                    onClick={handleCreateArticle}
+                    disabled={isSavingArticle}
+                    className="flex-1 bg-accent text-black font-extrabold text-xs uppercase tracking-[3px] p-4 rounded hover:bg-[#00cc6a] transition-all shadow-[0_0_15px_rgba(0,255,136,0.2)] disabled:opacity-50 cursor-pointer"
+                  >
+                    {isSavingArticle ? "Publicando..." : "Publicar Artículo"}
+                  </button>
+                  <button
+                    onClick={() => setIsCreatingArticle(false)}
+                    className="md:w-48 border border-white/10 text-white/60 hover:text-white font-extrabold text-xs uppercase tracking-[3px] p-4 rounded transition-colors cursor-pointer"
                   >
                     Cancelar
                   </button>
