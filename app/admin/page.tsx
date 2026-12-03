@@ -113,6 +113,7 @@ export default function Admin() {
     trailerUrl: "",
   });
   const [isSavingRecEdit, setIsSavingRecEdit] = useState(false);
+  const [isAutocompleteRec, setIsAutocompleteRec] = useState(false);
 
   // Crear artículo manual en Cine con Propósito (título + editor enriquecido)
   const [isCreatingArticle, setIsCreatingArticle] = useState(false);
@@ -245,6 +246,70 @@ export default function Admin() {
       setMessage({ type: "error", text: "Error de conexión al guardar." });
     } finally {
       setIsSavingRecEdit(false);
+    }
+  };
+
+  // Autocompletar con IA dentro del modal de edición (solo datos, o también el texto)
+  const handleAutocompleteRecEdit = async (mode: "data" | "text") => {
+    if (!recEdit.title.trim()) {
+      setMessage({ type: "error", text: "Escribe primero el título de la película para autocompletar." });
+      return;
+    }
+
+    setIsAutocompleteRec(true);
+    setMessage(null);
+
+    try {
+      const response = await fetch("/api/recomendar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password,
+          action: "autocompletar",
+          title: recEdit.title,
+          userOpinion: stripHtml(recEdit.desc),
+        }),
+      });
+
+      const resData = await response.json();
+
+      if (response.ok && resData.success && resData.data) {
+        const d = resData.data;
+        if (mode === "data") {
+          // Rellena los datos (director, año, etc.) sin tocar el texto que escribiste
+          setRecEdit((prev) => ({
+            ...prev,
+            director: d.director || prev.director,
+            year: d.year || prev.year,
+            value: d.value || prev.value,
+            category: d.category || prev.category,
+            excerpt: prev.excerpt || d.excerpt,
+            image: prev.image || d.image,
+            trailerUrl: d.trailerUrl || prev.trailerUrl,
+          }));
+          setMessage({
+            type: "success",
+            text: `Datos completados con IA para "${recEdit.title}". Revisa el director, el año y los demás campos, y pulsa "Guardar Cambios".`,
+          });
+        } else {
+          // Reescribe el texto con IA (título + opinión actual como guía)
+          setRecEdit((prev) => ({
+            ...prev,
+            desc: textToHtml(d.desc || ""),
+            excerpt: d.excerpt || prev.excerpt,
+          }));
+          setMessage({
+            type: "success",
+            text: "Texto reescrito con IA. Revísalo en el editor y pulsa Guardar Cambios si te convence.",
+          });
+        }
+      } else {
+        setMessage({ type: "error", text: resData.error || "No se pudo autocompletar con IA." });
+      }
+    } catch (err) {
+      setMessage({ type: "error", text: "Error de conexión con el servicio de IA." });
+    } finally {
+      setIsAutocompleteRec(false);
     }
   };
 
@@ -1828,9 +1893,35 @@ export default function Admin() {
               <h3 className="text-lg font-extrabold uppercase text-white tracking-widest mb-1">
                 Editar Recomendación
               </h3>
-              <p className="text-accent text-xs font-bold uppercase tracking-[2px] mb-6 break-all">
+              <p className="text-accent text-xs font-bold uppercase tracking-[2px] mb-4 break-all">
                 {editingRec.title}
               </p>
+
+              {/* Acciones de IA dentro de la edición */}
+              <div className="flex flex-wrap gap-2 mb-6">
+                <button
+                  onClick={() => handleAutocompleteRecEdit("data")}
+                  disabled={isAutocompleteRec}
+                  className={`px-4 py-2.5 rounded text-[10px] uppercase tracking-[2px] font-extrabold transition-all cursor-pointer ${
+                    isAutocompleteRec
+                      ? "bg-white/10 text-white/40 border border-white/10 cursor-not-allowed"
+                      : "border border-accent/40 text-accent hover:bg-accent/10 hover:shadow-[0_0_15px_var(--accent-glow)]"
+                  }`}
+                >
+                  {isAutocompleteRec ? "Consultando IA..." : "✨ Completar datos con IA (director, año...)"}
+                </button>
+                <button
+                  onClick={() => handleAutocompleteRecEdit("text")}
+                  disabled={isAutocompleteRec}
+                  className={`px-4 py-2.5 rounded text-[10px] uppercase tracking-[2px] font-extrabold transition-all cursor-pointer ${
+                    isAutocompleteRec
+                      ? "bg-white/10 text-white/40 border border-white/10 cursor-not-allowed"
+                      : "border border-white/15 text-white/60 hover:text-white hover:bg-white/5"
+                  }`}
+                >
+                  ✍️ Mejorar texto con IA
+                </button>
+              </div>
 
               <div className="space-y-5">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
