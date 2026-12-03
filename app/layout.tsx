@@ -26,7 +26,6 @@ export const metadata: Metadata = {
     siteName: "Matrix Producciones",
     title: "Matrix Producciones | Cine Documental de Impacto Positivo",
     description: "Nos especializamos en cine documental con enfoque en historias positivas y medioambientales.",
-    url: "https://matrixproducciones.com",
     images: [
       {
         url: "/img/hero-bg.jpg",
