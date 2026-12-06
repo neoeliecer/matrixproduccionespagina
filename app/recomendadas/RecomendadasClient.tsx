@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import CinematicOverlay from "@/components/CinematicOverlay";
 import ShareButtons from "@/components/ShareButtons";
 import recommendationsData from "@/data/recommendations.json";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 
 export default function Recomendadas() {
   const [films, setFilms] = useState(recommendationsData);
@@ -18,6 +18,45 @@ export default function Recomendadas() {
   const [readingFilm, setReadingFilm] = useState<any | null>(null);
   const [readScale, setReadScale] = useState(0);
   const [shareNotice, setShareNotice] = useState("");
+
+  // Sincronización con el historial del navegador: al abrir un artículo se
+  // añade ?p= a la URL, y el botón "atrás" cierra la vista de lectura.
+  const readingRef = useRef<any | null>(null);
+  const pushedRecState = useRef(false);
+
+  const openFilm = useCallback((film: any) => {
+    readingRef.current = film;
+    setReadingFilm(film);
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("p") !== film.title) {
+      window.history.pushState(
+        { rec: true },
+        "",
+        window.location.pathname + "?p=" + encodeURIComponent(film.title)
+      );
+      pushedRecState.current = true;
+    } else {
+      pushedRecState.current = false;
+    }
+  }, []);
+
+  const closeFilm = useCallback(() => {
+    readingRef.current = null;
+    setReadingFilm(null);
+    if (typeof window === "undefined") return;
+    if (pushedRecState.current) {
+      // Volvemos a la lista sin ?p= (el popstate cierra si sigue abierto)
+      pushedRecState.current = false;
+      window.history.back();
+    } else {
+      // Llegó por enlace compartido: quita el ?p= sin salir de la página
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("p")) {
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+    }
+  }, []);
 
   // Preferencia de tamaño de letra (se recuerda entre visitas)
   useEffect(() => {
@@ -40,19 +79,27 @@ export default function Recomendadas() {
     return () => clearTimeout(t);
   }, [shareNotice]);
 
-  // Cerrar la vista de lectura con la tecla Escape
+  // Cerrar la vista de lectura con la tecla Escape o con el botón "atrás"
   useEffect(() => {
     if (!readingFilm) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setReadingFilm(null);
+      if (e.key === "Escape") closeFilm();
+    };
+    const onPop = () => {
+      // El navegador volvió atrás: cierra el artículo si está abierto
+      pushedRecState.current = false;
+      readingRef.current = null;
+      setReadingFilm(null);
     };
     window.addEventListener("keydown", onKey);
+    window.addEventListener("popstate", onPop);
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("popstate", onPop);
       document.body.style.overflow = "";
     };
-  }, [readingFilm]);
+  }, [readingFilm, closeFilm]);
 
   // Cargar las recomendaciones publicadas en tiempo real desde GitHub,
   // para que aparezcan al instante sin esperar un nuevo despliegue.
@@ -83,7 +130,11 @@ export default function Recomendadas() {
     const found = films.find(
       (f) => f.title.toLowerCase().trim() === p.toLowerCase().trim()
     );
-    if (found) setReadingFilm(found);
+    // No reabrir si el usuario ya cerró el artículo en esta sesión
+    if (found && !readingRef.current) {
+      readingRef.current = found;
+      setReadingFilm(found);
+    }
   }, [films]);
 
   const getFilmKey = (title: string) => {
@@ -237,7 +288,7 @@ export default function Recomendadas() {
               filteredFilms.map((film, index) => (
                 <article
                   key={index}
-                  onClick={() => setReadingFilm(film)}
+                  onClick={() => openFilm(film)}
                   className="bg-white/[0.01] border border-white/5 rounded-2xl overflow-hidden backdrop-blur-md hover:border-accent/30 hover:bg-white/[0.02] transition-all duration-500 flex flex-col justify-between group shadow-2xl relative cursor-pointer"
                 >
                   {/* Visual Cover */}
@@ -288,7 +339,7 @@ export default function Recomendadas() {
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            setReadingFilm(film);
+                            openFilm(film);
                           }}
                           className="mt-3 w-full border border-accent/30 bg-accent/5 hover:bg-accent hover:text-black text-accent font-extrabold text-[10px] uppercase tracking-[3px] py-3 rounded-[2px] transition-all duration-300 cursor-pointer"
                         >
@@ -350,19 +401,29 @@ export default function Recomendadas() {
         {readingFilm && (
           <div
             className="fixed inset-0 bg-black/85 z-50 backdrop-blur-sm overflow-y-auto animate-fade-in"
-            onClick={() => setReadingFilm(null)}
+            onClick={closeFilm}
           >
             <div
               className="bg-[#050505] border border-white/10 rounded-2xl w-full max-w-4xl mx-auto my-6 md:my-10 p-6 md:p-10 shadow-2xl relative"
               onClick={(e) => e.stopPropagation()}
             >
-              <button
-                onClick={() => setReadingFilm(null)}
-                className="absolute top-4 right-4 text-white/50 hover:text-white text-xl z-10 cursor-pointer"
-                title="Cerrar (Esc)"
-              >
-                ✕
-              </button>
+              {/* Barra superior: volver a la lista / cerrar */}
+              <div className="flex items-center justify-between gap-3 mb-6">
+                <button
+                  onClick={closeFilm}
+                  className="flex items-center gap-2 border border-white/10 hover:border-accent hover:bg-accent/10 text-white/60 hover:text-accent px-4 py-2.5 rounded text-[10px] font-extrabold uppercase tracking-[2px] transition-all cursor-pointer"
+                >
+                  ← Volver a la lista
+                </button>
+                <button
+                  onClick={closeFilm}
+                  className="w-10 h-10 flex items-center justify-center rounded-full border border-white/15 text-white/70 hover:text-white hover:border-accent hover:bg-accent/10 text-lg shrink-0 cursor-pointer transition-all"
+                  title="Cerrar (Esc)"
+                  aria-label="Cerrar artículo"
+                >
+                  ✕
+                </button>
+              </div>
 
               {/* Cabecera del artículo */}
               <div className="space-y-3 mb-6 pr-8">
@@ -454,7 +515,7 @@ export default function Recomendadas() {
                   </a>
                 ) : null}
                 <button
-                  onClick={() => setReadingFilm(null)}
+                  onClick={closeFilm}
                   className="md:w-56 border border-white/10 text-white/60 hover:text-white font-extrabold text-[10px] uppercase tracking-[3px] py-4 rounded-[2px] transition-colors cursor-pointer"
                 >
                   ← Volver a la lista
