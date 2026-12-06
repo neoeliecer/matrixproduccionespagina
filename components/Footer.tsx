@@ -33,7 +33,7 @@ export default function Footer() {
               Instagram
             </a>
             <a
-              href="https://facebook.com"
+              href="https://www.facebook.com/profile.php?id=61578676823325"
               target="_blank"
               rel="noopener noreferrer"
               className="text-white/50 hover:text-accent font-semibold text-xs uppercase tracking-[3px] transition-colors"
