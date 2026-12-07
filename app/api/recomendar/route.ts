@@ -243,6 +243,56 @@ Debes devolver ÚNICAMENTE un objeto JSON válido con los campos exactos descrit
       });
     }
 
+    // --- ACCIÓN: APLICAR UN CAMBIO CONCRETO PEDIDO POR EL EDITOR ---
+    if (action === "editar_con_ia") {
+      const { instruction, current } = body;
+      if (!instruction || instruction.trim() === "") {
+        return NextResponse.json({ error: "Escribe primero qué quieres cambiar." }, { status: 400 });
+      }
+      if (!current || !current.title) {
+        return NextResponse.json({ error: "Faltan los datos actuales del artículo." }, { status: 400 });
+      }
+
+      const geminiKey2 = process.env.GEMINI_API_KEY;
+      if (!groqApiKey && !geminiKey2) {
+        return NextResponse.json({ error: "No hay clave de IA configurada (falta GEMINI_API_KEY o GROQ_API_KEY)." }, { status: 500 });
+      }
+
+      const editPrompt = `Eres el editor de "Matrix Producciones" (cine documental con valores humanos positivos).
+Recibirás el ARTÍCULO ACTUAL y una INSTRUCCIÓN del editor. Aplica EXACTAMENTE ese cambio y NO modifiques nada más del artículo.
+
+INSTRUCCIÓN DEL EDITOR: "${instruction}"
+
+ARTÍCULO ACTUAL:
+${JSON.stringify(current, null, 2)}
+
+Devuelve ÚNICAMENTE un objeto JSON válido con TODOS los campos actualizados del artículo:
+{
+  "title": "título del artículo",
+  "director": "director",
+  "year": "año",
+  "value": "valores humanos destacados",
+  "category": "categoría",
+  "excerpt": "resumen corto de 2 líneas",
+  "desc": "cuerpo completo del artículo. Si el original viene en HTML (etiquetas como <p>, <strong>), devuélvelo en HTML conservando ese formato; si no, en texto con párrafos separados por doble salto de línea",
+  "image": "URL de imagen",
+  "trailerUrl": "URL del tráiler"
+}
+Mantén el estilo, la longitud y el formato del artículo original; solo cambia lo pedido en la instrucción.`;
+
+      let editedData: any = null;
+      try {
+        const result = await generateJson(editPrompt + "\n\nResponde OBLIGATORIAMENTE con un único objeto JSON válido sin texto adicional.");
+        editedData = result.data;
+        console.log(`✅ Artículo editado con IA (${result.provider})`);
+      } catch (e: any) {
+        console.error("Error editando artículo con IA:", e.message || e);
+        return NextResponse.json({ error: e.message || "Error al aplicar el cambio con IA." }, { status: 502 });
+      }
+
+      return NextResponse.json({ success: true, data: editedData });
+    }
+
     // --- ACCIÓN: GUARDAR RECOMENDACIÓN (POR DEFECTO) ---
     if (!recommendation || !recommendation.title || !recommendation.desc) {
       return NextResponse.json({ error: "Datos de película incompletos." }, { status: 400 });

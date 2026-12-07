@@ -114,6 +114,7 @@ export default function Admin() {
   });
   const [isSavingRecEdit, setIsSavingRecEdit] = useState(false);
   const [isAutocompleteRec, setIsAutocompleteRec] = useState(false);
+  const [aiInstruction, setAiInstruction] = useState("");
 
   // Crear artículo manual en Cine con Propósito (título + editor enriquecido)
   const [isCreatingArticle, setIsCreatingArticle] = useState(false);
@@ -188,6 +189,7 @@ export default function Admin() {
   // Abrir el modal de edición de una recomendación de cine
   const handleEditRecClick = (item: any) => {
     setEditingRec(item);
+    setAiInstruction("");
     setRecEdit({
       title: item.title || "",
       director: item.director || "",
@@ -305,6 +307,64 @@ export default function Admin() {
         }
       } else {
         setMessage({ type: "error", text: resData.error || "No se pudo autocompletar con IA." });
+      }
+    } catch (err) {
+      setMessage({ type: "error", text: "Error de conexión con el servicio de IA." });
+    } finally {
+      setIsAutocompleteRec(false);
+    }
+  };
+
+  // Aplicar un cambio concreto pedido por el editor ("cambia tal cosa")
+  const handleAiCustomEdit = async () => {
+    if (!aiInstruction.trim()) {
+      setMessage({ type: "error", text: "Escribe primero qué quieres cambiar (ej: cambia el director a Fernando Suárez)." });
+      return;
+    }
+
+    setIsAutocompleteRec(true);
+    setMessage(null);
+
+    try {
+      const response = await fetch("/api/recomendar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password,
+          action: "editar_con_ia",
+          instruction: aiInstruction,
+          current: recEdit,
+        }),
+      });
+
+      const resData = await response.json();
+
+      if (response.ok && resData.success && resData.data) {
+        const d = resData.data;
+        const newDesc = d.desc
+          ? /<[a-z][\s\S]*>/i.test(d.desc)
+            ? d.desc
+            : textToHtml(d.desc)
+          : recEdit.desc;
+        setRecEdit((prev) => ({
+          ...prev,
+          title: (typeof d.title === "string" && d.title.trim()) || prev.title,
+          director: d.director || prev.director,
+          year: d.year || prev.year,
+          value: d.value || prev.value,
+          category: d.category || prev.category,
+          excerpt: d.excerpt || prev.excerpt,
+          desc: newDesc,
+          image: d.image || prev.image,
+          trailerUrl: d.trailerUrl || prev.trailerUrl,
+        }));
+        setAiInstruction("");
+        setMessage({
+          type: "success",
+          text: "Cambio aplicado con IA. Revísalo en los campos y pulsa \"Guardar Cambios\" para publicarlo.",
+        });
+      } else {
+        setMessage({ type: "error", text: resData.error || "No se pudo aplicar el cambio con IA." });
       }
     } catch (err) {
       setMessage({ type: "error", text: "Error de conexión con el servicio de IA." });
@@ -1920,6 +1980,31 @@ export default function Admin() {
                   }`}
                 >
                   ✍️ Mejorar texto con IA
+                </button>
+              </div>
+
+              {/* Cambio puntual pedido por el editor */}
+              <div className="flex flex-col md:flex-row gap-2 mb-6">
+                <input
+                  type="text"
+                  value={aiInstruction}
+                  onChange={(e) => setAiInstruction(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleAiCustomEdit();
+                  }}
+                  placeholder="Escribe el cambio: Ej. cambia el director a Fernando Suárez / agrega un párrafo sobre la fotografía..."
+                  className="flex-1 bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-xs focus:outline-none focus:border-accent"
+                />
+                <button
+                  onClick={handleAiCustomEdit}
+                  disabled={isAutocompleteRec || !aiInstruction.trim()}
+                  className={`px-5 py-3 rounded text-[10px] uppercase tracking-[2px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                    isAutocompleteRec || !aiInstruction.trim()
+                      ? "bg-white/10 text-white/40 border border-white/10 cursor-not-allowed"
+                      : "bg-accent text-black hover:bg-[#00cc6a] shadow-[0_0_20px_var(--accent-glow)] hover:shadow-[0_0_30px_var(--accent)]"
+                  }`}
+                >
+                  {isAutocompleteRec ? "Aplicando..." : "🤖 Cambiar con IA"}
                 </button>
               </div>
 
