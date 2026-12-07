@@ -111,6 +111,7 @@ export default function Admin() {
     desc: "",
     image: "",
     trailerUrl: "",
+    watchUrl: "",
   });
   const [isSavingRecEdit, setIsSavingRecEdit] = useState(false);
   const [isAutocompleteRec, setIsAutocompleteRec] = useState(false);
@@ -118,7 +119,7 @@ export default function Admin() {
 
   // Crear artículo manual en Cine con Propósito (título + editor enriquecido)
   const [isCreatingArticle, setIsCreatingArticle] = useState(false);
-  const [newArticle, setNewArticle] = useState({ title: "", desc: "" });
+  const [newArticle, setNewArticle] = useState({ title: "", desc: "", watchUrl: "" });
   const [isSavingArticle, setIsSavingArticle] = useState(false);
 
   const openCloudinaryWidget = () => {
@@ -201,6 +202,7 @@ export default function Admin() {
       desc: textToHtml(item.desc || ""),
       image: item.image || "",
       trailerUrl: item.trailerUrl || "",
+      watchUrl: item.watchUrl || "",
     });
   };
 
@@ -357,6 +359,7 @@ export default function Admin() {
           desc: newDesc,
           image: d.image || prev.image,
           trailerUrl: d.trailerUrl || prev.trailerUrl,
+          watchUrl: d.watchUrl || prev.watchUrl,
         }));
         setAiInstruction("");
         setMessage({
@@ -392,6 +395,7 @@ export default function Admin() {
           recommendation: {
             title: newArticle.title.trim(),
             desc: textToHtml(newArticle.desc),
+            watchUrl: newArticle.watchUrl.trim(),
           },
         }),
       });
@@ -404,7 +408,7 @@ export default function Admin() {
           text: `¡Éxito! Artículo "${data.recommendation.title}" publicado en Cine con Propósito. La web se actualizará en breve.`,
         });
         setRecommendations([data.recommendation, ...recommendations]);
-        setNewArticle({ title: "", desc: "" });
+        setNewArticle({ title: "", desc: "", watchUrl: "" });
         setIsCreatingArticle(false);
         setActiveTab("recomendadas");
       } else {
@@ -2098,6 +2102,22 @@ export default function Admin() {
 
                 <div className="flex flex-col gap-2">
                   <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">
+                    Link de la película en la plataforma (Netflix, Prime, etc.)
+                  </label>
+                  <input
+                    type="url"
+                    value={recEdit.watchUrl}
+                    onChange={(e) => setRecEdit({ ...recEdit, watchUrl: e.target.value })}
+                    placeholder="Ej. https://www.netflix.com/title/80117538"
+                    className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-sm focus:outline-none focus:border-accent"
+                  />
+                  <p className="text-[9px] text-white/30 uppercase tracking-[1px]">
+                    Opcional — si lo pones, el artículo mostrará un botón "▶ Ver en ..." para ver la película ahí.
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">
                     Veredicto Matrix / Tu Crítica *
                   </label>
                   <RichTextEditor
@@ -2169,6 +2189,19 @@ export default function Admin() {
                     onChange={(html) => setNewArticle({ ...newArticle, desc: html })}
                     placeholder="Escribe aquí lo que quieras publicar en Cine con Propósito: negrita, títulos, citas, listas..."
                     minHeight={480}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">
+                    Link de la película en la plataforma (opcional)
+                  </label>
+                  <input
+                    type="url"
+                    placeholder="Ej. https://www.primevideo.com/detail/0..."
+                    value={newArticle.watchUrl}
+                    onChange={(e) => setNewArticle({ ...newArticle, watchUrl: e.target.value })}
+                    className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-sm focus:outline-none focus:border-accent"
                   />
                 </div>
 

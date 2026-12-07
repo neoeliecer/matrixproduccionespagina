@@ -8,7 +8,7 @@ import recommendationsData from "@/data/recommendations.json";
 import { useState, useEffect, useRef, useCallback } from "react";
 
 export default function Recomendadas() {
-  const [films, setFilms] = useState(recommendationsData);
+  const [films, setFilms] = useState<any[]>(recommendationsData);
   const [selectedCategory, setSelectedCategory] = useState("Todos");
   
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
@@ -144,6 +144,25 @@ export default function Recomendadas() {
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]/g, "_")
       .substring(0, 30);
+  };
+
+  // Nombre amigable de la plataforma a partir del link (Netflix, Prime...)
+  const getPlatformName = (url: string) => {
+    try {
+      const host = new URL(url).hostname.replace("www.", "").toLowerCase();
+      if (host.includes("netflix")) return "Netflix";
+      if (host.includes("primevideo") || host.includes("amazon")) return "Prime Video";
+      if (host.includes("disney")) return "Disney+";
+      if (host.includes("hbo") || host.includes("max.com")) return "HBO Max";
+      if (host.includes("youtube")) return "YouTube";
+      if (host.includes("apple")) return "Apple TV+";
+      if (host.includes("paramount")) return "Paramount+";
+      if (host.includes("hulu")) return "Hulu";
+      if (host.includes("vix")) return "ViX";
+      return host;
+    } catch {
+      return "la plataforma";
+    }
   };
 
   useEffect(() => {
@@ -349,6 +368,17 @@ export default function Recomendadas() {
                     </div>
 
                     <div className="space-y-4">
+                      {film.watchUrl ? (
+                        <a
+                          href={film.watchUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="border border-accent/40 bg-accent/10 hover:bg-accent hover:text-black text-accent font-extrabold text-[10px] uppercase tracking-[3px] py-4 rounded-[2px] w-full transition-all duration-300 text-center block cursor-pointer"
+                        >
+                          ▶ Ver en {getPlatformName(film.watchUrl)}
+                        </a>
+                      ) : null}
                       {film.trailerUrl && film.trailerUrl !== "#" ? (
                         <a
                           href={film.trailerUrl}
@@ -512,6 +542,16 @@ export default function Recomendadas() {
                     className="flex-1 border border-white/10 hover:border-accent bg-white/5 hover:bg-accent hover:text-black font-extrabold text-[10px] uppercase tracking-[3px] py-4 rounded-[2px] transition-all duration-300 text-center block cursor-pointer"
                   >
                     Ver Tráiler Oficial
+                  </a>
+                ) : null}
+                {readingFilm.watchUrl ? (
+                  <a
+                    href={readingFilm.watchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 border border-accent/50 bg-accent/10 hover:bg-accent hover:text-black text-accent font-extrabold text-[10px] uppercase tracking-[3px] py-4 rounded-[2px] transition-all duration-300 text-center block cursor-pointer"
+                  >
+                    ▶ Ver en {getPlatformName(readingFilm.watchUrl)}
                   </a>
                 ) : null}
                 <button

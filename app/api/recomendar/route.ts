@@ -136,6 +136,7 @@ export async function PUT(request: Request) {
         "",
       desc: recommendation.desc.trim(),
       trailerUrl: recommendation.trailerUrl?.trim() || "#",
+      watchUrl: recommendation.watchUrl?.trim() || currentRecommendations[index].watchUrl || "",
     };
 
     currentRecommendations[index] = updatedRecommendation;
@@ -276,7 +277,8 @@ Devuelve ÚNICAMENTE un objeto JSON válido con TODOS los campos actualizados de
   "excerpt": "resumen corto de 2 líneas",
   "desc": "cuerpo completo del artículo. Si el original viene en HTML (etiquetas como <p>, <strong>), devuélvelo en HTML conservando ese formato; si no, en texto con párrafos separados por doble salto de línea",
   "image": "URL de imagen",
-  "trailerUrl": "URL del tráiler"
+  "trailerUrl": "URL del tráiler",
+  "watchUrl": "link directo de la película en la plataforma de streaming (Netflix, Prime Video, etc.) si se conoce; si no, cadena vacía"
 }
 Mantén el estilo, la longitud y el formato del artículo original; solo cambia lo pedido en la instrucción.`;
 
@@ -354,7 +356,8 @@ Mantén el estilo, la longitud y el formato del artículo original; solo cambia 
       excerpt: recommendation.excerpt?.trim() ||
         recommendation.desc.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().substring(0, 120) + "...",
       desc: recommendation.desc.trim(),
-      trailerUrl: recommendation.trailerUrl?.trim() || "#"
+      trailerUrl: recommendation.trailerUrl?.trim() || "#",
+      watchUrl: recommendation.watchUrl?.trim() || ""
     };
 
     currentRecommendations.unshift(newRecommendation);
