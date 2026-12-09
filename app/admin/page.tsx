@@ -74,6 +74,7 @@ export default function Admin() {
   const [movieDesc, setMovieDesc] = useState("");
   const [movieImage, setMovieImage] = useState("");
   const [movieTrailer, setMovieTrailer] = useState("");
+  const [movieWatchUrl, setMovieWatchUrl] = useState("");
   const [isAddingMovie, setIsAddingMovie] = useState(false);
   const [isAutocompleting, setIsAutocompleting] = useState(false);
   const [movieUserOpinion, setMovieUserOpinion] = useState("");
@@ -119,7 +120,18 @@ export default function Admin() {
 
   // Crear artículo manual en Cine con Propósito (título + editor enriquecido)
   const [isCreatingArticle, setIsCreatingArticle] = useState(false);
-  const [newArticle, setNewArticle] = useState({ title: "", desc: "", watchUrl: "" });
+  const [newArticle, setNewArticle] = useState({
+    title: "",
+    desc: "",
+    director: "",
+    year: "",
+    value: "",
+    category: "",
+    excerpt: "",
+    image: "",
+    trailerUrl: "",
+    watchUrl: "",
+  });
   const [isSavingArticle, setIsSavingArticle] = useState(false);
 
   const openCloudinaryWidget = () => {
@@ -376,6 +388,58 @@ export default function Admin() {
     }
   };
 
+  // Rellenar con IA los datos del artículo nuevo (director, año, link...)
+  const handleAutocompleteNewArticle = async () => {
+    if (!newArticle.title.trim()) {
+      setMessage({ type: "error", text: "Escribe primero el título de la película para autocompletar." });
+      return;
+    }
+
+    setIsAutocompleteRec(true);
+    setMessage(null);
+
+    try {
+      const response = await fetch("/api/recomendar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password,
+          action: "autocompletar",
+          title: newArticle.title,
+          userOpinion: stripHtml(newArticle.desc),
+        }),
+      });
+
+      const resData = await response.json();
+
+      if (response.ok && resData.success && resData.data) {
+        const d = resData.data;
+        // Rellena los datos; NO toca el contenido que ya hayas escrito
+        setNewArticle((prev) => ({
+          ...prev,
+          director: d.director || prev.director,
+          year: d.year || prev.year,
+          value: d.value || prev.value,
+          category: d.category || prev.category,
+          excerpt: d.excerpt || prev.excerpt,
+          image: d.image || prev.image,
+          trailerUrl: d.trailerUrl || prev.trailerUrl,
+          watchUrl: d.watchUrl || prev.watchUrl,
+        }));
+        setMessage({
+          type: "success",
+          text: "Datos completados con IA: director, año, categoría, resumen, imagen, tráiler y link de la plataforma (si lo encontró). Revisa los campos y escribe tu contenido.",
+        });
+      } else {
+        setMessage({ type: "error", text: resData.error || "No se pudo autocompletar con IA." });
+      }
+    } catch (err) {
+      setMessage({ type: "error", text: "Error de conexión con el servicio de IA." });
+    } finally {
+      setIsAutocompleteRec(false);
+    }
+  };
+
   // Publicar un artículo escrito a mano en Cine con Propósito
   const handleCreateArticle = async () => {
     if (!newArticle.title.trim() || !stripHtml(newArticle.desc)) {
@@ -394,8 +458,15 @@ export default function Admin() {
           password,
           recommendation: {
             title: newArticle.title.trim(),
-            desc: textToHtml(newArticle.desc),
+            director: newArticle.director.trim(),
+            year: newArticle.year.trim(),
+            value: newArticle.value.trim(),
+            category: newArticle.category.trim(),
+            excerpt: newArticle.excerpt.trim(),
+            image: newArticle.image.trim(),
+            trailerUrl: newArticle.trailerUrl.trim(),
             watchUrl: newArticle.watchUrl.trim(),
+            desc: textToHtml(newArticle.desc),
           },
         }),
       });
@@ -408,7 +479,18 @@ export default function Admin() {
           text: `¡Éxito! Artículo "${data.recommendation.title}" publicado en Cine con Propósito. La web se actualizará en breve.`,
         });
         setRecommendations([data.recommendation, ...recommendations]);
-        setNewArticle({ title: "", desc: "", watchUrl: "" });
+        setNewArticle({
+          title: "",
+          desc: "",
+          director: "",
+          year: "",
+          value: "",
+          category: "",
+          excerpt: "",
+          image: "",
+          trailerUrl: "",
+          watchUrl: "",
+        });
         setIsCreatingArticle(false);
         setActiveTab("recomendadas");
       } else {
@@ -520,6 +602,7 @@ export default function Admin() {
             desc: movieDesc,
             image: movieImage,
             trailerUrl: movieTrailer,
+            watchUrl: movieWatchUrl,
           },
         }),
       });
@@ -542,6 +625,7 @@ export default function Admin() {
         setMovieDesc("");
         setMovieImage("");
         setMovieTrailer("");
+        setMovieWatchUrl("");
         setMovieUserOpinion("");
         setMovieCategory("Autoayuda");
         
@@ -586,7 +670,7 @@ export default function Admin() {
       const resData = await response.json();
 
       if (response.ok && resData.success && resData.data) {
-        const { director, year, value, category, excerpt, desc, image, trailerUrl } = resData.data;
+        const { director, year, value, category, excerpt, desc, image, trailerUrl, watchUrl } = resData.data;
         if (director) setMovieDirector(director);
         if (year) setMovieYear(year);
         if (value) setMovieValue(value);
@@ -596,6 +680,7 @@ export default function Admin() {
         if (desc) setMovieDesc(desc);
         if (image) setMovieImage(image);
         if (trailerUrl) setMovieTrailer(trailerUrl);
+        if (watchUrl) setMovieWatchUrl(watchUrl);
 
         setMessage({
           type: "success",
@@ -669,6 +754,7 @@ export default function Admin() {
             desc: generatedMovie.desc,
             image: generatedMovie.image,
             trailerUrl: generatedMovie.trailerUrl,
+            watchUrl: generatedMovie.watchUrl || "",
           },
         }),
       });
@@ -1445,6 +1531,16 @@ export default function Admin() {
                               className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-xs focus:outline-none focus:border-accent"
                             />
                           </div>
+                          <div className="flex flex-col gap-2">
+                            <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">Link de la película (Netflix, Prime...)</label>
+                            <input
+                              type="url"
+                              placeholder="https://www.netflix.com/title/..."
+                              value={movieWatchUrl}
+                              onChange={(e) => setMovieWatchUrl(e.target.value)}
+                              className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-xs focus:outline-none focus:border-accent"
+                            />
+                          </div>
                         </div>
 
                         <button
@@ -2173,11 +2269,99 @@ export default function Admin() {
                   </label>
                   <input
                     type="text"
-                    placeholder="Ej. El cine como herramienta de cambio social"
+                    placeholder="Ej. La vida es bella"
                     value={newArticle.title}
                     onChange={(e) => setNewArticle({ ...newArticle, title: e.target.value })}
                     className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-sm focus:outline-none focus:border-accent"
                   />
+                  <button
+                    type="button"
+                    onClick={handleAutocompleteNewArticle}
+                    disabled={isAutocompleteRec || !newArticle.title.trim()}
+                    className={`mt-1 px-4 py-3 rounded text-[10px] uppercase tracking-[2px] font-extrabold transition-all cursor-pointer ${
+                      isAutocompleteRec || !newArticle.title.trim()
+                        ? "bg-white/10 text-white/40 border border-white/10 cursor-not-allowed"
+                        : "border border-accent/40 text-accent hover:bg-accent/10 hover:shadow-[0_0_15px_var(--accent-glow)]"
+                    }`}
+                  >
+                    {isAutocompleteRec
+                      ? "Consultando IA..."
+                      : "✨ Completar datos con IA (director, año, link de la película...)"}
+                  </button>
+                </div>
+
+                {/* Datos del artículo (los rellena la IA o a mano) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">Director</label>
+                    <input
+                      type="text"
+                      placeholder="Ej. Fernando Suárez"
+                      value={newArticle.director}
+                      onChange={(e) => setNewArticle({ ...newArticle, director: e.target.value })}
+                      className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-sm focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">Año</label>
+                    <input
+                      type="text"
+                      placeholder="Ej. 2024"
+                      value={newArticle.year}
+                      onChange={(e) => setNewArticle({ ...newArticle, year: e.target.value })}
+                      className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-sm focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">Categoría</label>
+                    <input
+                      type="text"
+                      placeholder="Ej. Documentales"
+                      value={newArticle.category}
+                      onChange={(e) => setNewArticle({ ...newArticle, category: e.target.value })}
+                      className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-sm focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">Valor humano</label>
+                    <input
+                      type="text"
+                      placeholder="Ej. Resiliencia & Esperanza"
+                      value={newArticle.value}
+                      onChange={(e) => setNewArticle({ ...newArticle, value: e.target.value })}
+                      className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-sm focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2 md:col-span-2">
+                    <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">Resumen corto</label>
+                    <input
+                      type="text"
+                      placeholder="Ej. Un revelador viaje sobre cómo nuestros hábitos diarios impactan nuestra salud..."
+                      value={newArticle.excerpt}
+                      onChange={(e) => setNewArticle({ ...newArticle, excerpt: e.target.value })}
+                      className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-sm focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">Imagen (URL)</label>
+                    <input
+                      type="url"
+                      placeholder="https://..."
+                      value={newArticle.image}
+                      onChange={(e) => setNewArticle({ ...newArticle, image: e.target.value })}
+                      className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-sm focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[9px] uppercase tracking-[2px] font-bold text-white/40">Tráiler (YouTube URL)</label>
+                    <input
+                      type="url"
+                      placeholder="https://..."
+                      value={newArticle.trailerUrl}
+                      onChange={(e) => setNewArticle({ ...newArticle, trailerUrl: e.target.value })}
+                      className="bg-white/[0.02] border border-white/10 px-4 py-3 rounded text-white text-sm focus:outline-none focus:border-accent"
+                    />
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-2">

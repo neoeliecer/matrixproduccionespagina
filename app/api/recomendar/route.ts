@@ -220,7 +220,8 @@ Debes devolver ÚNICAMENTE un objeto JSON válido con los campos exactos descrit
   "excerpt": "Un resumen corto y atrapante de 2 líneas sobre la película y por qué se recomienda (ej. 'La inspiradora lucha de un padre soltero por superar la pobreza y brindarle un futuro digno a su hijo, demostrando que la perseverancia puede derribar cualquier muro.')",
   "desc": "Tu crítica y veredicto profundo (de 3 a 4 párrafos en español). Explica por qué es una obra indispensable, qué emociones transmite y qué valiosa lección de vida aporta al espectador. Sé inspirador y cinematográfico. Puedes usar formato markdown básico si lo deseas.",
   "image": "Elige una URL de imagen real y hermosa de Unsplash de alta calidad que se relacione con la película o su temática (ej. si es drama/superación usa una URL de https://images.unsplash.com/ con IDs populares de naturaleza, superación, personas, siluetas al atardecer, etc.).",
-  "trailerUrl": "Enlace de búsqueda directo en YouTube en español: 'https://www.youtube.com/results?search_query=trailer+espanol+' + el título de la película (remplazar espacios con +)"
+  "trailerUrl": "Enlace de búsqueda directo en YouTube en español: 'https://www.youtube.com/results?search_query=trailer+espanol+' + el título de la película (remplazar espacios con +)",
+  "watchUrl": "Link directo a la película en su plataforma de streaming oficial (Netflix, Prime Video, Disney+, etc.) SOLO si lo conoces con certeza; si no estás seguro, devuelve cadena vacía \"\""
 }`;
 
       let generatedData: any = null;
